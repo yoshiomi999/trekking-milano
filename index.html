@@ -101,8 +101,23 @@ const DIFF_COLORS = {
 };
 
 function diffColor(diff){
-  const key = diff.toLowerCase().trim();
+  const key = typeof diff === 'string' ? diff.toLowerCase().trim() : '';
   return DIFF_COLORS[key] || "#c08a34";
+}
+
+function elevationNumber(value){
+  if (typeof value === 'number') return value;
+  if (typeof value !== 'string') return 0;
+  const match = value.match(/(\d+)/);
+  return match ? Number(match[1]) : 0;
+}
+
+function cleanText(value){
+  if (typeof value !== 'string') return '';
+  const trimmed = value.trim();
+  return trimmed && trimmed.toLowerCase() !== 'null' && trimmed.toLowerCase() !== 'nullo'
+    ? trimmed
+    : '';
 }
 
 function isExpired(dataIso){
@@ -124,11 +139,19 @@ async function loadTreks(){
 function renderTreks(){
   const container = document.getElementById('treks');
   container.innerHTML = TREKS.map(t => {
-    const pct = Math.min(100, Math.round((t.dislivello / MAX_DISLIVELLO) * 100));
-    const diffLabel = t.note ? `${t.difficolta} (${t.note})` : t.difficolta;
+    const elevation = elevationNumber(t.dislivello);
+    const pct = Math.min(100, Math.round((elevation / MAX_DISLIVELLO) * 100));
+    const difficulty = cleanText(t.difficolta);
+    const lunch = cleanText(t.pranzo);
+    const diffLabel = t.note && difficulty ? `${difficulty} (${t.note})` : difficulty;
     const descrizione = typeof t.descrizione === 'string' && t.descrizione.trim().toLowerCase() !== 'null'
       ? t.descrizione.trim()
       : '';
+    const elevationLabel = cleanText(t.dislivello) || '';
+    const metaParts = [diffLabel, lunch].filter(Boolean);
+    const provincia = cleanText(t.provincia);
+    const distanza = cleanText(t.distanza);
+    const location = [provincia, distanza].filter(Boolean).join(' · ');
     return `
       <article class="card ${isExpired(t.data_iso) ? ' expired' : ''}">
         <div class="card-top">
@@ -137,7 +160,7 @@ function renderTreks(){
         </div>
         <h2>${t['sub-titolo']}</h2>
         <h3>${t.titolo}</h3>
-        <div class="prov">${t.provincia} · ${t.distanza}</div>
+        ${location ? `<div class="prov">${location}</div>` : ''}
         <p class="organizer">Organizzatore: <b>${t.organizzatore}</b></p>
         ${descrizione ? `<p class="peak">${descrizione}</p>` : ''}
 
@@ -153,16 +176,16 @@ function renderTreks(){
           </div>
           <div class="stat">
             <div class="k">Dislivello</div>
-            <div class="v">${t.dislivello} m</div>
+            <div class="v">${elevationLabel || 'N/D'}${elevationLabel && elevationLabel !== 'nullo' ? '' : ''}</div>
             <div class="gauge"><i style="width:${pct}%"></i></div>
           </div>
           <div class="stat">
             <div class="k">Difficoltà</div>
-            <span class="diff" style="background:${diffColor(t.difficolta)}">${t.difficolta}</span>
+            <span class="diff" style="background:${diffColor(difficulty)}">${difficulty || 'N/D'}</span>
           </div>
         </div>
 
-        <p class="meta-line">${diffLabel}. ${t.pranzo}.</p>
+        ${metaParts.length ? `<p class="meta-line">${metaParts.join('. ')}.</p>` : ''}
 
         
           ${t.iscrizione
